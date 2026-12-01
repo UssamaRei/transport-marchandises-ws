@@ -1,21 +1,200 @@
-# Base locale facultative. L’équipe utilise la base commune hébergée sur Neon.
+# Complete application connected to the shared Neon database. Private settings live in .env.
+name: transport-ws-neon
 services:
-  db:
-    image: postgres:18
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command:
+    - start-dev
+    - --import-realm
+    - --http-port=8090
     restart: unless-stopped
+    mem_limit: 1g
     environment:
-      POSTGRES_DB: transport_db
-      POSTGRES_USER: transport
-      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Copier .env.example vers .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run configurer-neon.ps1 first}
+      KC_HOSTNAME: http://localhost:8090
+      KC_HEALTH_ENABLED: 'true'
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
+      CHARGEMENTS_CLIENT_SECRET: ${CHARGEMENTS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      CAMIONS_CLIENT_SECRET: ${CAMIONS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      BONS_CLIENT_SECRET: ${BONS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      TRANSPORTS_CLIENT_SECRET: ${TRANSPORTS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      WS_ADMIN_PASSWORD: ${WS_ADMIN_PASSWORD:?Run configurer-neon.ps1 first}
+      WS_AGENT_PASSWORD: ${WS_AGENT_PASSWORD:?Run configurer-neon.ps1 first}
+      WS_LECTEUR_PASSWORD: ${WS_LECTEUR_PASSWORD:?Run configurer-neon.ps1 first}
     ports:
-      - "127.0.0.1:5432:5432"
+    - 127.0.0.1:8090:8090
     volumes:
-      - postgres-data:/var/lib/postgresql
+    - keycloak-data:/opt/keycloak/data
+    - ./auth/transport-ws-realm.json:/opt/keycloak/data/import/transport-ws-realm.json:ro
+    - ./auth/themes/transit:/opt/keycloak/themes/transit:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U transport -d transport_db"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
+      test:
+      - CMD
+      - bash
+      - -ec
+      - '{ printf ''HEAD /health/ready HTTP/1.0\r\n\r\n'' >&0; grep ''HTTP/1.0 200''; } 0<>/dev/tcp/localhost/9000'
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+      retries: 36
+  camions:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: flotte
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SPRING_DATASOURCE_URL: ${CAMIONS_DATABASE_URL:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_PASSWORD: ${CAMIONS_DATABASE_PASSWORD:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      AUTH_ISSUER_URI: http://localhost:8090/realms/transport-ws
+      AUTH_JWK_SET_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/certs
+      AUTH_TOKEN_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/token
+      FRONTEND_ORIGINS: http://localhost:5173
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m
+      SPRING_DATASOURCE_USERNAME: ${CAMIONS_DATABASE_USERNAME:?Run configurer-neon.ps1 first}
+      SERVER_PORT: 8081
+      HEALTH_PATH: /api/v1/camions
+    ports:
+    - 127.0.0.1:8081:8081
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - /app/healthcheck.sh
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+  chargements:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: chargements
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SPRING_DATASOURCE_URL: ${CHARGEMENTS_DATABASE_URL:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_PASSWORD: ${CHARGEMENTS_DATABASE_PASSWORD:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      AUTH_ISSUER_URI: http://localhost:8090/realms/transport-ws
+      AUTH_JWK_SET_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/certs
+      AUTH_TOKEN_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/token
+      FRONTEND_ORIGINS: http://localhost:5173
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m
+      SPRING_DATASOURCE_USERNAME: ${CHARGEMENTS_DATABASE_USERNAME:?Run configurer-neon.ps1 first}
+      SERVER_PORT: 8082
+      HEALTH_PATH: /api/v1/chargements
+      CHARGEMENTS_CLIENT_SECRET: ${CHARGEMENTS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      CAMIONS_SERVICE_URL: http://camions:8081
+    ports:
+    - 127.0.0.1:8082:8082
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - /app/healthcheck.sh
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+  bons:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: bons
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SPRING_DATASOURCE_URL: ${BONS_DATABASE_URL:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_PASSWORD: ${BONS_DATABASE_PASSWORD:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      AUTH_ISSUER_URI: http://localhost:8090/realms/transport-ws
+      AUTH_JWK_SET_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/certs
+      AUTH_TOKEN_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/token
+      FRONTEND_ORIGINS: http://localhost:5173
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m
+      SPRING_DATASOURCE_USERNAME: ${BONS_DATABASE_USERNAME:?Run configurer-neon.ps1 first}
+      SERVER_PORT: 8083
+      HEALTH_PATH: /api/v1/bons
+      BONS_CLIENT_SECRET: ${BONS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      CHARGEMENTS_BASE_URL: http://chargements:8082
+    ports:
+    - 127.0.0.1:8083:8083
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - /app/healthcheck.sh
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+  transports:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        MODULE: transports
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SPRING_DATASOURCE_URL: ${TRANSPORTS_DATABASE_URL:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_PASSWORD: ${TRANSPORTS_DATABASE_PASSWORD:?Run configurer-neon.ps1 first}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 3
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 0
+      AUTH_ISSUER_URI: http://localhost:8090/realms/transport-ws
+      AUTH_JWK_SET_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/certs
+      AUTH_TOKEN_URI: http://keycloak:8090/realms/transport-ws/protocol/openid-connect/token
+      FRONTEND_ORIGINS: http://localhost:5173
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m
+      SPRING_DATASOURCE_USERNAME: ${TRANSPORTS_DATABASE_USERNAME:?Run configurer-neon.ps1 first}
+      SERVER_PORT: 8084
+      HEALTH_PATH: /api/v1/transports
+      TRANSPORTS_CLIENT_SECRET: ${TRANSPORTS_CLIENT_SECRET:?Run configurer-neon.ps1 first}
+      BONS_BASE_URL: http://bons:8083
+      CAMIONS_BASE_URL: http://camions:8081
+    ports:
+    - 127.0.0.1:8084:8084
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - /app/healthcheck.sh
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+    - 127.0.0.1:5173:80
+    depends_on:
+      camions:
+        condition: service_healthy
+      chargements:
+        condition: service_healthy
+      bons:
+        condition: service_healthy
+      transports:
+        condition: service_healthy
 volumes:
-  postgres-data:
+  keycloak-data: null
