@@ -1,67 +1,91 @@
-# Transport de marchandises - Web Services
+# Transport de marchandises — Projet 5 WS / QL
 
-Préparer les marchandises, émettre un bon de livraison et suivre le voyage du camion.
+Quatre backends Spring Boot, un frontend React et la base PostgreSQL **réelle de l’équipe sur Neon**. Les échanges entre services passent par REST / JSON et sont protégés par Keycloak.
 
-**4 backends Spring Boot, une base PostgreSQL commune sur Neon, des échanges REST / JSON.**
-**Chargements**, **Camions**, **Bons de livraison** et **Transports / Suivi** ont une implémentation exécutable.
-Voir [démarrage, routes et exemples Chargements](services/chargements/README.md).
+## Démarrer après un clone
 
-**Authentification :** [Keycloak, rôles, connexion Postman et intégration des backends](auth/README.md).
-Les quatre backends vérifient les JWT du realm commun. Chargements, Bons et Transports
-utilisent leurs comptes techniques pour les appels inter-services.
+Prérequis : **Docker Desktop démarré**, avec Docker Compose et les conteneurs Linux. Java, Maven et Node.js sont utilisés dans les images : inutile de les installer pour ce démarrage. Une connexion Internet est nécessaire pour Neon et pour télécharger les images au premier build. Prévoir environ 6 Go disponibles pour Docker.
 
-**Intégration des API, sans frontend :** [lancer les tests des quatre services](tests/integration/README.md).
+```powershell
+git clone https://github.com/UssamaRei/transport-marchandises-ws.git
+cd transport-marchandises-ws
+```
 
-**Interface :** [frontend Transit](frontend/README.md), avec les quatre modules connectés
-aux API. Les maquettes d'origine restent consultables séparément. Sur Windows, démarrer Docker Desktop puis
-lancer `.\demarrer-local.ps1` ; ouvrir <http://localhost:5173>.
+**Configuration privée, une seule fois sur chaque ordinateur :** obtenir auprès de l’équipe les quatre fichiers `camions_app.env`, `chargements_app.env`, `bons_app.env` et `transports_app.env`. Les placer dans `Desktop/Neon-WS-Credentials`, puis lancer :
 
-## Ma partie
+```powershell
+.\configurer-neon.ps1
+```
 
-| Étudiant | Module | Son guide |
+Pour un autre dossier : `.\configurer-neon.ps1 -CredentialsDirectory "C:/chemin/connexions"`.
+Le script importe les connexions Neon et crée les secrets locaux Keycloak dans `.env` et `.secrets/auth.env`, ignorés par Git. Il ne se connecte pas à Neon et ne modifie pas son schéma. Hors PowerShell, copier `.env.example` vers `.env` et renseigner les mêmes valeurs privées et les secrets Keycloak.
+
+**Ensuite, une seule commande :**
+
+```sh
+docker compose up --build -d
+```
+
+Attendre la fin du démarrage, puis ouvrir **http://localhost:5173**. Le premier build et le premier démarrage Keycloak prennent plusieurs minutes. Vérifier les six services avec `docker compose ps` : ils doivent être `healthy`.
+
+## Se connecter
+
+Les comptes sont créés dans le Keycloak local de cet ordinateur :
+
+| Utilisateur | Rôle | Mot de passe privé dans `.env` |
 |---|---|---|
-| Ibnahmad Hassan | Camions | [Fonctions, classes et API](services/flotte/README.md) |
-| Sina Oussama | Chargements | [Fonctions, classes et API](services/chargements/README.md) |
-| Aitlahmous Hmad | Bons de livraison | [Fonctions, classes et API](services/bons/README.md) |
-| Chammakh Ayoub | Suivi des transports | [Fonctions, classes et API](services/transports/README.md) |
+| `agent-ws` | AGENT : opérations métier | `WS_AGENT_PASSWORD` |
+| `lecteur-ws` | LECTEUR : consultation | `WS_LECTEUR_PASSWORD` |
+| `admin-ws` | ADMIN | `WS_ADMIN_PASSWORD` |
 
-## Les diagrammes
+Les mots de passe sont aléatoires, sans valeur publique par défaut. Ouvrir son propre fichier `.env` pour lire la valeur nécessaire. Les jetons sont locaux à chaque ordinateur ; les données métier sont partagées sur Neon.
 
-[Diagramme de classes du système](docs/diagramme-classes.md)
+Keycloak : http://localhost:8090 ; console http://localhost:8090/admin/ (`admin`, mot de passe `KEYCLOAK_ADMIN_PASSWORD`).
 
-Une flèche signifie « appelle ce module » :
+## Ce que lance Docker
+
+- **Frontend** compilé et servi par Nginx sur 5173 ; les appels `/api/v1/` sont transmis aux backends.
+- **Camions** sur 8081, **Chargements** sur 8082, **Bons** sur 8083 et **Transports** sur 8084, construits depuis leurs sources Maven.
+- **Keycloak** sur 8090, avec le realm et le thème du projet.
+- **Aucune base métier locale** : les quatre services utilisent leurs comptes SQL limités dans la base Neon commune. Les tables et migrations doivent déjà y exister.
+
+Les ports sont liés à `127.0.0.1` : utiliser `localhost` sur l’ordinateur qui exécute Docker. Chaque étudiant lance sa propre pile et configure les connexions privées, ou consulte une instance hébergée séparément par l’équipe.
+
+## Arrêter, relancer, diagnostiquer
+
+```sh
+docker compose down
+docker compose up --build -d
+docker compose logs --tail=80 chargements
+```
+
+`down` conserve les comptes Keycloak dans un volume. **Ne pas supprimer ce volume pour changer un simple mot de passe** : l’import du realm ne met pas à jour les comptes déjà créés. Conserver les secrets locaux associés au volume ; utiliser la console Keycloak pour les modifications.
+
+Si un port est occupé, arrêter l’ancienne pile locale dans Docker Desktop. Si un backend échoue, vérifier les connexions privées, l’accès réseau à Neon et le schéma existant ; aucune création de table n’est tentée au démarrage.
+
+**Les créations, modifications et suppressions faites dans l’interface concernent la vraie base commune et sont visibles par l’équipe.** Utiliser d’abord `lecteur-ws` pour découvrir l’application. Ne pas lancer la campagne d’intégration destructive sur Neon : elle possède [sa base isolée](tests/integration/README.md).
+
+Vérification facultative en lecture seule (Python 3) : `python tests/check-docker-neon.py`. Ce contrôle vérifie les connexions et les rôles sans modifier les données métier.
+
+## Répartition et documentation
+
+| Étudiant | Module | Guide |
+|---|---|---|
+| IBNAHMAD Hassan | Camions | [Fonctions et API](services/flotte/README.md) |
+| SINA Oussama | Chargements | [Fonctions et API](services/chargements/README.md) |
+| AIT LAHMOUS Hmad | Bons | [Fonctions et API](services/bons/README.md) |
+| CHAMMAKH Ayoub | Transports | [Fonctions et API](services/transports/README.md) |
 
 ```mermaid
 flowchart LR
     C[Chargements] -->|Vérifier le camion| F[Camions]
-    B[Bons de livraison] -->|Lire le chargement validé| C
-    T[Transports / Suivi] -->|Lire le bon et confirmer la réception| B
+    B[Bons] -->|Lire le chargement validé| C
+    T[Transports] -->|Lire le bon et confirmer la réception| B
     T -->|Réserver et libérer le camion| F
-    F -->|Vérifier les voyages actifs| T
 ```
 
-## La base commune
+[Diagramme de classes](docs/diagramme-classes.md) · [Base et comptes SQL](database/README.md) · [Authentification](auth/README.md) · [Frontend](frontend/README.md)
 
-Les quatre backends se connectent à **la même base Neon**. Chaque module gère ses tables.
-Les échanges métier entre modules passent par leurs API, même avec une base commune.
-Les accès sont transmis en privé et configurés dans l’IDE ou dans les variables d’environnement.
-Voir [.env.example](.env.example) pour les noms des variables. Aucun mot de passe dans Git.
-Les huit tables sont créées sur Neon. Voir [les tables et les comptes par module](database/README.md).
-La migration V2 ajoute les données de preuve nécessaires à la reprise d'une livraison.
+Les scripts `demarrer-local.ps1` et les fichiers `compose.auth.yaml` / `compose.local.yaml` restent disponibles pour le développement avec les JAR et le serveur Vite sur l’hôte. Le Compose par défaut construit tout dans Docker.
 
-Une copie locale facultative de PostgreSQL peut être lancée avec :
-
-```sh
-cp .env.example .env
-docker compose up -d
-```
-
-Ce Compose lance uniquement une base locale vide ; la migration initiale se trouve dans `database/`.
-Le module Chargements possède son Dockerfile. Les autres Dockerfiles et le Compose
-des quatre backends seront ajoutés pendant l’intégration.
-
-## Travailler ensemble
-
-Chacun travaille dans son dossier `services/`. Créer une branche, pousser ses changements,
-puis ouvrir une pull request vers `main`. Les changements de tables se décident ensemble.
-Chaque backend documentera ses routes avec Swagger / OpenAPI.
+Pour contribuer : créer une branche, puis une pull request vers `main`. Ne jamais committer `.env` ni les fichiers de connexion.

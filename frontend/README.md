@@ -1,5 +1,7 @@
 # Frontend Transit
 
+Pour lancer toute l’application dans Docker avec la vraie base Neon, suivre le [démarrage à la racine du dépôt](../README.md). Une configuration privée initiale est nécessaire ; ensuite `docker compose up --build -d` suffit.
+
 Les quatre modules utilisent les API réelles : **Camions**, **Chargements**,
 **Bons de livraison** et **Transports**. Le parcours relie la création d'un camion,
 la préparation des marchandises, l'émission du bon, le voyage et sa réception.

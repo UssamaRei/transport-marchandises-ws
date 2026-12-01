@@ -1,0 +1,16 @@
+.git
+.secrets
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.env
+**/target
+**/node_modules
+**/dist
+**/.idea
+**/.vscode
+**/__pycache__
+.tools
+tmp
+*.log

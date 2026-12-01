@@ -1,5 +1,7 @@
 # Authentification commune
 
+Pour lancer toute l’application dans Docker avec la vraie base Neon, suivre le [démarrage à la racine du dépôt](../README.md). Une configuration privée initiale est nécessaire ; ensuite `docker compose up --build -d` suffit.
+
 **Keycloak émet les JWT. Chaque backend les vérifie avec Spring Security.**
 Realm : `transport-ws`. Connexion utilisateur : Authorization Code + PKCE (S256).
 Les mots de passe ne passent pas par nos contrôleurs REST.
