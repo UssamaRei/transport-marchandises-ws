@@ -4,7 +4,7 @@ Quatre backends Spring Boot, un frontend React et la base PostgreSQL **réelle d
 
 ## Démarrer après un clone
 
-Prérequis : **Docker Desktop démarré**, avec Docker Compose et les conteneurs Linux. Java, Maven et Node.js sont utilisés dans les images : inutile de les installer pour ce démarrage. Prévoir une connexion Internet au premier build et environ 6 Go disponibles pour Docker.
+Prérequis : **Docker Desktop démarré**, avec Docker Compose et les conteneurs Linux. Java, Maven et Node.js sont utilisés dans les images : inutile de les installer pour ce démarrage. Une connexion Internet est nécessaire pour Neon et pour télécharger les images au premier build. Prévoir environ 6 Go disponibles pour Docker.
 
 ```powershell
 git clone https://github.com/UssamaRei/transport-marchandises-ws.git
@@ -64,6 +64,8 @@ docker compose logs --tail=80 chargements
 Si un port est occupé, arrêter l’ancienne pile locale dans Docker Desktop. Si un backend échoue, vérifier les connexions privées, l’accès réseau à Neon et le schéma existant ; aucune création de table n’est tentée au démarrage.
 
 **Les créations, modifications et suppressions faites dans l’interface concernent la vraie base commune et sont visibles par l’équipe.** Utiliser d’abord `lecteur-ws` pour découvrir l’application. Ne pas lancer la campagne d’intégration destructive sur Neon : elle possède [sa base isolée](tests/integration/README.md).
+
+Vérification facultative en lecture seule (Python 3) : `python tests/check-docker-neon.py`. Ce contrôle vérifie les connexions et les rôles sans modifier les données métier.
 
 ## Répartition et documentation
 
