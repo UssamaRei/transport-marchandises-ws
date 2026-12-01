@@ -47,7 +47,7 @@ Keycloak : http://localhost:8090 ; console http://localhost:8090/admin/ (`admin`
 - **Frontend** compilé et servi par Nginx sur 5173 ; les appels `/api/v1/` sont transmis aux backends.
 - **Camions** sur 8081, **Chargements** sur 8082, **Bons** sur 8083 et **Transports** sur 8084, construits depuis leurs sources Maven.
 - **Keycloak** sur 8090, avec le realm et le thème du projet.
-- **Aucune base locale** : les quatre services utilisent leurs comptes SQL limités dans la base Neon commune. Les tables et migrations doivent déjà y exister.
+- **Aucune base métier locale** : les quatre services utilisent leurs comptes SQL limités dans la base Neon commune. Les tables et migrations doivent déjà y exister.
 
 Les ports sont liés à `127.0.0.1` : utiliser `localhost` sur l’ordinateur qui exécute Docker. Chaque étudiant lance sa propre pile et configure les connexions privées, ou consulte une instance hébergée séparément par l’équipe.
 
